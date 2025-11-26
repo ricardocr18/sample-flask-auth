@@ -2,6 +2,7 @@ from flask import Flask, request, jsonify
 from models.user import User
 from database import db
 from flask_login import LoginManager, login_user, current_user, logout_user, login_required
+
 app = Flask(__name__)
 app.config['SECRET_KEY'] = "your_secret_key"
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
@@ -30,7 +31,7 @@ def login():
         if user and user.password == password:
             login_user(user)
             print(f"Aqui Está o Resultado, {current_user.is_authenticated}")
-            return jsonify({"message": "Credenciais estão ok, você está Logado no Sistema!!!"}), 200
+            return jsonify({"message": "Informações de credenciais estão ok, você está Logado no Sistema!!!"}), 200
 
     return jsonify({"message": "Credenciais invalidas"}), 400
 
@@ -41,7 +42,7 @@ def logout():
         return jsonify({"message": "Você já está deslogado do sistema"})
     
     logout_user()
-    return jsonify({"message": "Logout, realizado com sucesso"})
+    return jsonify({"message": "Logout do sistema, realizado com sucesso!!!"})
 
 #Cadastrar usuário
 @app.route("/user", methods=["POST"])
@@ -58,7 +59,7 @@ def create_user():
         new_user = User(username=username, password=password)
         db.session.add(new_user)
         db.session.commit()
-        return jsonify({"message": "Usuário criado com sucesso"}), 201
+        return jsonify({"message": "Usuário criado no sistema com sucesso"}), 201
 
     return jsonify({"message": "Dados inválidos"}), 400
 
