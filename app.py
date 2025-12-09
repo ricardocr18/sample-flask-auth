@@ -4,7 +4,7 @@ from database import db
 from flask_login import LoginManager, login_user, current_user, logout_user, login_required
 app = Flask(__name__)
 app.config['SECRET_KEY'] = "your_secret_key"
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:admin123@127.0.0.1:3306/flask-crud'
 
 login_manager = LoginManager()
 db.init_app(app)
@@ -55,7 +55,7 @@ def create_user():
         if User.query.filter_by(username=username).first(): # Verificar se o usuário já existe
             return jsonify({"message": "Usuário já existe"}), 400
 
-        new_user = User(username=username, password=password)
+        new_user = User(username=username, password=password, role='user')
         db.session.add(new_user)
         db.session.commit()
         return jsonify({"message": "Usuário criado com sucesso"}), 201
@@ -81,6 +81,9 @@ def update_user(user_id):
     if not current_user.is_authenticated:
             return jsonify({"message": "Autenticação necessária no sistema"}), 401
 
+    if user_id != current_user.id and current_user.role == 'user':
+        return jsonify({"message": "Permissão negada para atualizar este usuário"}), 403
+
     data = request.json
     username = data.get("username")
     password = data.get("password")
@@ -100,18 +103,24 @@ def update_user(user_id):
 # Deletar usuário
 @app.route("/user/<int:user_id>", methods=["DELETE"])
 def delete_user(user_id):
-    # Primeiro verifica se está autenticado
+     # 1. Verifica autenticação
     if not current_user.is_authenticated:
-            return jsonify({"message": "Autenticação necessária no sistema, para deletar conta"}), 401
+        return jsonify({"message": "Autenticação necessária para deletar conta"}), 401
     
+    # 2. Impede que qualquer usuário delete a própria conta enquanto logado
     if current_user.id == user_id:
-         return jsonify({"message": "Usuário não pode deletar sua própria conta enquanto está logado"}), 400
+        return jsonify({"message": "Você não pode deletar sua própria conta enquanto está logado"}), 400
+    
+    # 3. Apenas admins podem deletar outros usuários
+    if current_user.role != 'admin':
+        return jsonify({"message": "Apenas administradores podem deletar usuários"}), 403
 
+    # 4. Busca e deleta o usuário
     user = User.query.get(user_id)
     if user:
         db.session.delete(user)
         db.session.commit()
-        return jsonify({"message": "Usuário deletado com sucesso"}), 200
+        return jsonify({"message": f"Usuário {user.username}, deletado com sucesso"}), 200
 
     return jsonify({"message": "Usuário não encontrado"}), 404
 
