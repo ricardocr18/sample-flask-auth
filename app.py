@@ -1,7 +1,9 @@
+import bcrypt
 from flask import Flask, request, jsonify
 from models.user import User
 from database import db
 from flask_login import LoginManager, login_user, current_user, logout_user, login_required
+
 app = Flask(__name__)
 app.config['SECRET_KEY'] = "your_secret_key"
 app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:admin123@127.0.0.1:3306/flask-crud'
@@ -17,7 +19,7 @@ login_manager.login_view = "login"
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-# Rota de Login
+# Rota de fazer Login no sistema
 @app.route("/login", methods=["POST"])
 def login():
     data = request.json
@@ -27,12 +29,13 @@ def login():
     if username and password:
         user = User.query.filter_by(username=username).first() # Buscar usuário no banco de dados
 
-        if user and user.password == password:
+        # Verifica se o usuário existe e se a senha está correta usando bcrypt
+        if user and bcrypt.checkpw(str.encode(password), str.encode(user.password)):
             login_user(user)
             print(f"Aqui Está o Resultado, {current_user.is_authenticated}")
             return jsonify({"message": "Credenciais estão ok, você está Logado no Sistema!!!"}), 200
 
-    return jsonify({"message": "Credenciais invalidas"}), 400
+    return jsonify({"message": "Credenciais inválidas"}), 400
 
 # Sair da aplicação, fazer o Logout
 @app.route("/logout", methods=["GET"])
@@ -43,19 +46,22 @@ def logout():
     logout_user()
     return jsonify({"message": "Logout, realizado com sucesso"})
 
-#Cadastrar usuário
+#Cadastrar usuário no banco de dados
 @app.route("/user", methods=["POST"])
 def create_user():
     data = request.json # pegar os dados do corpo da requisição
     username = data.get("username")
-    password = data.get("password")
+    password = data.get("password")    
 
     # Verificar se os dados são válidos
     if username and password:
         if User.query.filter_by(username=username).first(): # Verificar se o usuário já existe
             return jsonify({"message": "Usuário já existe"}), 400
+        
+        # Criptografar a senha recebida para comparar com a do banco de dados       
+        hashed_password = bcrypt.hashpw(str.encode(password), bcrypt.gensalt())
 
-        new_user = User(username=username, password=password, role='user')
+        new_user = User(username=username, password=hashed_password, role='user')
         db.session.add(new_user)
         db.session.commit()
         return jsonify({"message": "Usuário criado com sucesso"}), 201
